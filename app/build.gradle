@@ -1,6 +1,11 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
+// Release signing: the keystore path and passwords come only from environment
+// variables that the CI workflow sets during the build. Nothing secret lives in
+// this repository. Without them (e.g. a local build) the release APK is unsigned.
+def releaseKeystore = System.getenv("SIGNING_KEYSTORE_FILE")
+
 android {
     compileSdk 36
 
@@ -14,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "app.olauncher"
+        applicationId "app.olauncher_enzo"
         minSdkVersion 24
         targetSdkVersion 36
         versionCode 117
@@ -24,11 +29,25 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("SIGNING_KEYSTORE_PASSWORD")
+                // The alias is not secret. PKCS12 keystores (the keytool default)
+                // protect the key with the keystore password, so it is reused here.
+                keyAlias "olauncher_enzo"
+                keyPassword System.getenv("SIGNING_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             debuggable false
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseKeystore) signingConfig signingConfigs.release
         }
         debug {
             debuggable true
@@ -61,9 +80,6 @@ dependencies {
 
     // Navigation
     implementation libs.navigation.fragment.ktx
-
-    // Work Manager
-    implementation libs.work.runtime.ktx
 
     //Material dependency
     implementation libs.material

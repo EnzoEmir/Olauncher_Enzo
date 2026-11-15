@@ -1,5 +1,4 @@
 *.iml
-*.jks
 .gradle
 /local.properties
 /.idea/*
@@ -16,3 +15,14 @@
 .externalNativeBuild
 .cxx
 google-services.json
+
+# Signing: keystores, keys, passwords and their base64 copies never go into the repo
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.b64
+*.base64
+keystore.properties
+signing.properties

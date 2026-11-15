@@ -12,6 +12,8 @@
     <string name="on">Ligado</string>
     <string name="black">Preto</string>
     <string name="white">Branco</string>
+    <string name="wallpaper">Papel de parede</string>
+    <string name="plain_wallpaper_applied">Papel de parede aplicado</string>
     <string name="change_default_launcher">Alterar launcher padrão</string>
     <string name="privacy">Privacidade</string>
     <string name="share">Compartilhar</string>

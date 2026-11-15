@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Olauncher</string>
+    <string name="app_name" translatable="false">Olauncher_Enzo</string>
     <string name="github" translatable="false">Github</string>
     <string name="lock_layout_description" translatable="false">lock layout description to be used a unique id to lock screen</string>
     <!-- Home button for recents feature disabled -->
@@ -38,6 +38,7 @@
     <string name="black">Black</string>
     <string name="white">White</string>
     <string name="wallpaper">Wallpaper</string>
+    <string name="plain_wallpaper_applied">Wallpaper applied</string>
     <string name="keep_current">Keep current</string>
     <string name="theme_wallpaper_message">Keep your current wallpaper, or switch to a plain one that matches the new theme?</string>
     <string name="change_default_launcher">Change default launcher</string>

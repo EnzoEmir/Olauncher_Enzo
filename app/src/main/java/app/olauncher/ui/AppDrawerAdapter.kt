@@ -60,7 +60,6 @@ class AppDrawerAdapter(
     }
 
     private var autoLaunch = true
-    private var isBangSearch = false
     private var autoLaunchedQuery: String? = null
     var allowAutoLaunch = true
     private val appFilter = createAppFilter()
@@ -131,7 +130,6 @@ class AppDrawerAdapter(
     private fun createAppFilter(): Filter {
         return object : Filter() {
             override fun performFiltering(charSearch: CharSequence?): FilterResults {
-                isBangSearch = charSearch?.startsWith("!") ?: false
                 autoLaunch = allowAutoLaunch && (charSearch?.startsWith(" ")?.not() ?: true)
 
                 val appFilteredList = (if (charSearch.isNullOrBlank()) appsList
@@ -164,7 +162,6 @@ class AppDrawerAdapter(
         try {
             if (itemCount == 1
                 && autoLaunch
-                && isBangSearch.not()
                 && flag == Constants.FLAG_LAUNCH_APP
                 && appFilteredList.isNotEmpty()
                 && appFilteredList[0] !is AppModel.PrivateSpaceHeader

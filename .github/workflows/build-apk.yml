@@ -1,0 +1,98 @@
+# Compila o APK de release assinado e deixa disponível para download
+# na aba Actions do GitHub.
+
+name: Build APK
+
+on:
+  # Roda a cada push na branch main...
+  push:
+    branches: [main]
+  # ...e também manualmente: Actions -> Build APK -> Run workflow
+  workflow_dispatch:
+
+# O workflow só precisa ler o código. Sem permissão de escrita no repositório.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # 1. Baixa o código do repositório na máquina virtual do GitHub.
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      # 2. Instala o JDK 17. O Android Gradle Plugin 8.9.1 deste projeto exige
+      #    JDK 17 ou mais novo. "cache: gradle" guarda as dependências baixadas
+      #    entre um build e outro, para os próximos ficarem mais rápidos.
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # 3. Confere se o gradle-wrapper.jar do repositório é o oficial do Gradle,
+      #    e não um arquivo adulterado. Ele roda antes de qualquer senha entrar
+      #    no build.
+      - name: Validar o Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      # 4. O commit veio do Windows, e lá o gradlew perde a permissão de
+      #    execução. No Linux do GitHub ele precisa dela para rodar.
+      - name: Permitir executar o gradlew
+        run: chmod +x gradlew
+
+      # 5. Recria o arquivo do keystore a partir do secret em base64. Ele fica em
+      #    $RUNNER_TEMP, uma pasta temporária fora do código, e só existe durante
+      #    este build. Se faltar algum secret, o build para aqui com um erro claro
+      #    em vez de gerar um APK sem assinatura.
+      - name: Preparar o keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::O secret $name não está configurado no repositório."
+              exit 1
+            fi
+          done
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      # 6. Compila o APK de release. A senha entra como variável de ambiente
+      #    só nesta etapa, e o app/build.gradle a lê para assinar o APK
+      #    (o alias "olauncher_enzo" fica no build.gradle, porque não é segredo).
+      #    O GitHub esconde o valor dos secrets nos logs (aparece ***).
+      - name: Compilar o APK de release
+        env:
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      # 7. Apaga o keystore da máquina, mesmo se o build tiver falhado
+      #    ("if: always()"). A máquina é descartada no fim, mas assim ele some
+      #    assim que deixa de ser necessário.
+      - name: Apagar o keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      # 8. Confere se o APK saiu assinado e mostra a impressão digital (SHA-256)
+      #    do certificado. Ela é pública e deve ser sempre a mesma entre builds:
+      #    se mudar, o celular não aceita a atualização por cima.
+      - name: Verificar a assinatura
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+
+      # 9. Sobe o APK para a aba Actions. Ele fica disponível por 30 dias,
+      #    dentro de um .zip, na página deste build.
+      - name: Enviar o APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Olauncher_Enzo-${{ github.run_number }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
