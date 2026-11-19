@@ -4,11 +4,7 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.os.UserHandle
 import android.text.Editable
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.TextWatcher
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -20,13 +16,12 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import app.olauncher.R
-import app.olauncher.data.AppLimits
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.databinding.AdapterAppDrawerBinding
 import app.olauncher.databinding.AdapterPrivateSpaceHeaderBinding
 import app.olauncher.helper.appLabelMatches
-import app.olauncher.helper.getColorFromAttr
+import app.olauncher.helper.labelWithUsage
 import app.olauncher.helper.hideKeyboard
 import app.olauncher.helper.isSystemApp
 import app.olauncher.helper.showKeyboard
@@ -371,17 +366,8 @@ class AppDrawerAdapter(
 
         // Label, a mark for new apps, and today's usage after it, small and faded: "Instagram  32m"
         fun bindTitle(appModel: AppModel, usedTodayMs: Long) {
-            val title = SpannableStringBuilder(appModel.appLabel)
-            if (appModel.isNew) title.append(" ✦")
-            if (usedTodayMs >= 60_000) {
-                title.append("  ")
-                val start = title.length
-                title.append(AppLimits.formatCompact(usedTodayMs))
-                val fadedColor = binding.root.context.getColorFromAttr(R.attr.primaryColorTrans50)
-                title.setSpan(RelativeSizeSpan(0.6f), start, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                title.setSpan(ForegroundColorSpan(fadedColor), start, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-            binding.appTitle.text = title
+            val label = if (appModel.isNew) appModel.appLabel + " ✦" else appModel.appLabel
+            binding.appTitle.text = binding.root.context.labelWithUsage(label, usedTodayMs)
         }
 
         private fun getAppName(context: Context, appPackage: String, user: UserHandle): String {

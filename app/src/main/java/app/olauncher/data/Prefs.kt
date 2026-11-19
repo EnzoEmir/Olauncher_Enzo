@@ -33,6 +33,7 @@ class Prefs(context: Context) {
     private val LAUNCHER_RESTART_TIMESTAMP = "LAUNCHER_RECREATE_TIMESTAMP"
     private val APP_LIMITS = "APP_LIMITS"
     private val APP_LIMIT_BONUS = "APP_LIMIT_BONUS"
+    private val SCREEN_TIME_GOAL_HOURS = "SCREEN_TIME_GOAL_HOURS"
     // Home button for recents feature disabled
     // private val HOME_BUTTON_SHOW_RECENTS = "HOME_BUTTON_SHOW_RECENTS"
 
@@ -587,6 +588,11 @@ class Prefs(context: Context) {
         if (appPackageSwipeLeft == packageName) appActivityClassNameSwipeLeft = activityClassName
         if (appPackageSwipeRight == packageName) appActivityClassNameRight = activityClassName
     }
+
+    // Daily screen time goal in hours, 0 when off. Only shown, never enforced.
+    var screenTimeGoalHours: Int
+        get() = prefs.getInt(SCREEN_TIME_GOAL_HOURS, 0)
+        set(value) = prefs.edit { putInt(SCREEN_TIME_GOAL_HOURS, value) }
 
     // Daily app limits, stored as "package|minutes"
     var appLimits: Map<String, Int>

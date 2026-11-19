@@ -14,6 +14,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.UserHandle
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.View
 import android.view.Window
 import android.view.WindowInsets
@@ -22,6 +26,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
 import app.olauncher.BuildConfig
 import app.olauncher.R
+import app.olauncher.data.AppLimits
 import app.olauncher.data.Constants
 import java.util.Calendar
 
@@ -195,6 +200,25 @@ fun Context.formattedTimeSpent(timeSpent: Long): String {
 
         else -> "<1m"
     }
+}
+
+/**
+ * An app's label with today's usage after it, small and faded: "Instagram  32m".
+ * Under a minute shows just the label. Used on the home screen and in the app drawer.
+ */
+fun Context.labelWithUsage(label: CharSequence, usedTodayMs: Long): CharSequence {
+    if (usedTodayMs < 60_000) return label
+    val text = SpannableStringBuilder(label).append("  ")
+    val start = text.length
+    text.append(AppLimits.formatCompact(usedTodayMs))
+    text.setSpan(RelativeSizeSpan(0.6f), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    text.setSpan(
+        ForegroundColorSpan(getColorFromAttr(R.attr.primaryColorTrans50)),
+        start,
+        text.length,
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    )
+    return text
 }
 
 fun Long.convertEpochToMidnight(): Long {

@@ -151,6 +151,7 @@
     <string name="bold_font">Fonte em negrito</string>
 
     <!-- Limite de apps -->
+    <string name="daily_goal">Meta diária</string>
     <string name="app_limits">Limite de apps</string>
     <string name="app_limits_hint">Toque para mudar o tempo, segure para remover</string>
     <string name="app_limits_permission_message">Para limitar apps, permita o acesso ao uso. Ele é lido só neste celular e nunca sai dele.</string>

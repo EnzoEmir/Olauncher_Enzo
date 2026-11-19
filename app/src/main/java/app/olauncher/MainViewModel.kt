@@ -19,7 +19,6 @@ import app.olauncher.helper.AppLimitAlarms
 import app.olauncher.helper.SingleLiveEvent
 import app.olauncher.helper.appUsagePermissionGranted
 import app.olauncher.helper.convertEpochToMidnight
-import app.olauncher.helper.formattedTimeSpent
 import app.olauncher.helper.getAppsList
 import app.olauncher.helper.getPrivateSpaceApps
 import app.olauncher.helper.getPrivateSpaceUserHandle
@@ -51,7 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isOlauncherDefault = MutableLiveData<Boolean>()
     val launcherResetFailed = MutableLiveData<Boolean>()
     val homeAppAlignment = MutableLiveData<Int>()
-    val screenTimeValue = MutableLiveData<String>()
+    val screenTimeMs = MutableLiveData<Long>()
     private var screenTimeJob: Job? = null
 
     val privateSpaceApps = MutableLiveData<List<AppModel>?>()
@@ -524,7 +523,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getTodaysScreenTime() {
         // Skip the once-a-minute limit when there's nothing to show yet, e.g. after a process restart
-        if (screenTimeValue.value != null && prefs.screenTimeLastUpdated.hasBeenMinutes(1).not()) return
+        if (screenTimeMs.value != null && prefs.screenTimeLastUpdated.hasBeenMinutes(1).not()) return
         if (screenTimeJob?.isActive == true) return
 
         screenTimeJob = viewModelScope.launch {
@@ -545,7 +544,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     eventLogWrapper.getForegroundStatsByTimestamps(startTime, endTime)
                 )
             }
-            screenTimeValue.value = appContext.formattedTimeSpent(timeSpent)
+            screenTimeMs.value = timeSpent
             prefs.screenTimeLastUpdated = endTime
         }
     }

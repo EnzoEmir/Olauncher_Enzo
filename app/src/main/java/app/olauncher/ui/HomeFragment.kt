@@ -3,10 +3,12 @@ package app.olauncher.ui
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -30,8 +32,10 @@ import app.olauncher.databinding.FragmentHomeBinding
 import app.olauncher.helper.appUsagePermissionGranted
 import app.olauncher.helper.dpToPx
 import app.olauncher.helper.expandNotificationDrawer
+import app.olauncher.helper.formattedTimeSpent
 import app.olauncher.helper.getUserHandleFromString
 import app.olauncher.helper.isPackageInstalled
+import app.olauncher.helper.labelWithUsage
 import app.olauncher.helper.openAlarmApp
 import app.olauncher.helper.openCalendar
 import app.olauncher.helper.openCameraApp
@@ -50,6 +54,12 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
+
+    // Today's time per app, shown next to each home app. Empty when usage access is off.
+    private var usageToday: Map<String, Long> = emptyMap()
+
+    // The screen time's own color, restored when it is back under the daily goal
+    private var screenTimeDefaultColors: ColorStateList? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
@@ -72,6 +82,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     override fun onResume() {
         super.onResume()
         populateHomeScreen(false)
+        viewModel.getUsageToday()
         viewModel.isOlauncherDefault()
         if (prefs.showStatusBar) showStatusBar()
         else hideStatusBar()
@@ -188,8 +199,12 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         viewModel.toggleDateTime.observe(viewLifecycleOwner) {
             populateDateTime()
         }
-        viewModel.screenTimeValue.observe(viewLifecycleOwner) {
-            it?.let { binding.tvScreenTime.text = it }
+        viewModel.screenTimeMs.observe(viewLifecycleOwner) {
+            populateScreenTimeText()
+        }
+        viewModel.usageToday.observe(viewLifecycleOwner) {
+            usageToday = it
+            populateHomeScreen(false)
         }
         // Home button for recents feature disabled
         // viewModel.showRecentApps.observe(viewLifecycleOwner) {
@@ -279,6 +294,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         if (requireContext().appUsagePermissionGranted().not()) return
 
         viewModel.getTodaysScreenTime()
+        populateScreenTimeText() // The goal may have changed in settings
         binding.tvScreenTime.visibility = View.VISIBLE
 
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -299,6 +315,22 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         }
         binding.tvScreenTime.layoutParams = params
         binding.tvScreenTime.setPadding(10.dpToPx())
+    }
+
+    // "2h 15m", or "2h 15m / 4h" with a daily goal, in pastel red once past it
+    private fun populateScreenTimeText() {
+        val timeSpent = viewModel.screenTimeMs.value ?: return
+        val goalHours = prefs.screenTimeGoalHours
+        val formatted = requireContext().formattedTimeSpent(timeSpent)
+        binding.tvScreenTime.text = if (goalHours > 0) "$formatted / ${goalHours}h" else formatted
+
+        val defaultColors = screenTimeDefaultColors ?: binding.tvScreenTime.textColors.also {
+            screenTimeDefaultColors = it
+        }
+        if (goalHours > 0 && timeSpent >= goalHours * Constants.ONE_HOUR_IN_MILLIS)
+            binding.tvScreenTime.setTextColor(requireContext().getColor(R.color.goalExceeded))
+        else
+            binding.tvScreenTime.setTextColor(defaultColors)
     }
 
     private fun populateHomeScreen(appCountUpdated: Boolean) {
@@ -404,9 +436,10 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
             }
         }
 
-        // Regular app check
+        // Regular app check. The usage log only covers this profile, so other profiles show no time.
         if (isPackageInstalled(requireContext(), packageName, userString)) {
-            textView.text = appName
+            val usedTodayMs = if (userHandle == Process.myUserHandle()) usageToday[packageName] ?: 0L else 0L
+            textView.text = requireContext().labelWithUsage(appName, usedTodayMs)
             return true
         }
         textView.text = ""

@@ -183,6 +183,7 @@
     <string name="unable_to_open_shortcut">Unable to open shortcut</string>
 
     <!-- App limits -->
+    <string name="daily_goal">Daily goal</string>
     <string name="app_limits">App limits</string>
     <string name="app_limits_hint">Tap to change the time, long press to remove</string>
     <string name="app_limits_permission_message">To limit apps, allow usage access. Your usage is read only on this phone and never leaves it.</string>

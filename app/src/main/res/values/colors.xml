@@ -28,4 +28,7 @@
     <color name="blackInverseTrans80">#CCFFFFFF</color>
     <color name="blackInverseTrans90">#E6FFFFFF</color>
 
+    <!--Pastel red: screen time past the daily goal, readable on black and white-->
+    <color name="goalExceeded">#de1818</color>
+
 </resources>

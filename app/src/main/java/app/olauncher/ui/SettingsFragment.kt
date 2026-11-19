@@ -64,6 +64,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.homeAppsNum.text = prefs.homeAppsNum.toString()
         populateKeyboardText()
         populateScreenTimeOnOff()
+        populateScreenTimeGoal()
         populateAppLimits()
         populateLockSettings()
         // Home button for recents feature disabled
@@ -84,6 +85,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         when (view.id) {
             R.id.olauncherHiddenApps -> showHiddenApps()
             R.id.screenTimeOnOff -> viewModel.showDialog.postValue(Constants.Dialog.DIGITAL_WELLBEING)
+            R.id.screenTimeGoal -> showScreenTimeGoalMenu(view)
             R.id.appLimits, R.id.appLimitsLayout -> openAppLimits()
             R.id.appInfo -> openAppInfo(requireContext(), Process.myUserHandle(), BuildConfig.APPLICATION_ID)
             R.id.setLauncher -> viewModel.resetLauncherLiveData.call()
@@ -137,6 +139,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         // binding.homeButtonRecents.setOnClickListener(this)
         binding.homeAppsNum.setOnClickListener(this)
         binding.screenTimeOnOff.setOnClickListener(this)
+        binding.screenTimeGoal.setOnClickListener(this)
         binding.appLimits.setOnClickListener(this)
         binding.appLimitsLayout.setOnClickListener(this)
         binding.plainWallpaper.setOnClickListener(this)
@@ -180,6 +183,19 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
                 for (num in 0..8) menu.add(Menu.NONE, num, num, num.toString())
             }
         ) { item -> updateHomeAppsNum(item.itemId) }
+    }
+
+    // Off, or 1h to 6h. Shown next to the screen time on the home screen, never enforced.
+    private fun showScreenTimeGoalMenu(anchor: View) {
+        anchor.showPopupMenu(
+            configure = { menu ->
+                menu.add(Menu.NONE, 0, 0, getString(R.string.off))
+                for (hours in 1..6) menu.add(Menu.NONE, hours, hours, "${hours}h")
+            }
+        ) { item ->
+            prefs.screenTimeGoalHours = item.itemId
+            populateScreenTimeGoal()
+        }
     }
 
     private fun showDateTimeMenu(anchor: View) {
@@ -464,6 +480,16 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             if (requireContext().appUsagePermissionGranted()) binding.screenTimeOnOff.text = getString(R.string.on)
             else binding.screenTimeOnOff.text = getString(R.string.off)
         } else binding.screenTimeLayout.visibility = View.GONE
+    }
+
+    // Goes with the screen time, which needs Android 10+
+    private fun populateScreenTimeGoal() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            binding.screenTimeGoalLayout.visibility = View.GONE
+            return
+        }
+        val goalHours = prefs.screenTimeGoalHours
+        binding.screenTimeGoal.text = if (goalHours > 0) "${goalHours}h" else getString(R.string.off)
     }
 
     // Limits need the usage log, which can only be read on Android 10+
