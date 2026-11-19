@@ -4,7 +4,11 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.os.UserHandle
 import android.text.Editable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -16,11 +20,13 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import app.olauncher.R
+import app.olauncher.data.AppLimits
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.databinding.AdapterAppDrawerBinding
 import app.olauncher.databinding.AdapterPrivateSpaceHeaderBinding
 import app.olauncher.helper.appLabelMatches
+import app.olauncher.helper.getColorFromAttr
 import app.olauncher.helper.hideKeyboard
 import app.olauncher.helper.isSystemApp
 import app.olauncher.helper.showKeyboard
@@ -40,6 +46,9 @@ class AppDrawerAdapter(
     companion object {
         const val VIEW_TYPE_APP = 0
         const val VIEW_TYPE_PRIVATE_HEADER = 1
+
+        // Rebinds only the title when today's usage arrives, leaving any open app menu alone
+        private const val PAYLOAD_USAGE = "usage"
 
         val DIFF_CALLBACK = object : DiffUtil.ItemCallback<AppModel>() {
             override fun areItemsTheSame(oldItem: AppModel, newItem: AppModel): Boolean = when {
@@ -67,6 +76,20 @@ class AppDrawerAdapter(
 
     var appsList: MutableList<AppModel> = mutableListOf()
     var appFilteredList: MutableList<AppModel> = mutableListOf()
+
+    // Time in the foreground today, by package. Empty when usage access is off.
+    private var usageToday: Map<String, Long> = emptyMap()
+
+    fun setUsageToday(usage: Map<String, Long>) {
+        if (usage == usageToday) return
+        usageToday = usage
+        notifyItemRangeChanged(0, itemCount, PAYLOAD_USAGE)
+    }
+
+    // The usage log only covers this profile, so apps from other profiles and shortcuts show nothing
+    private fun usageFor(appModel: AppModel): Long =
+        if (appModel is AppModel.App && appModel.user == myUserHandle) usageToday[appModel.appPackage] ?: 0L
+        else 0L
 
     override fun getItemViewType(position: Int): Int {
         return when (appFilteredList.getOrNull(position)) {
@@ -113,6 +136,7 @@ class AppDrawerAdapter(
                     appLabelGravity,
                     myUserHandle,
                     appModel,
+                    usageFor(appModel),
                     appClickListener,
                     appDeleteListener,
                     appInfoListener,
@@ -122,6 +146,15 @@ class AppDrawerAdapter(
             }
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.contains(PAYLOAD_USAGE) && holder is ViewHolder) {
+            val appModel = appFilteredList.getOrNull(holder.bindingAdapterPosition) ?: return
+            holder.bindTitle(appModel, usageFor(appModel))
+        } else {
+            super.onBindViewHolder(holder, position, payloads)
         }
     }
 
@@ -221,6 +254,7 @@ class AppDrawerAdapter(
             appLabelGravity: Int,
             myUserHandle: UserHandle,
             appModel: AppModel,
+            usedTodayMs: Long,
             clickListener: (AppModel) -> Unit,
             appDeleteListener: (AppModel) -> Unit,
             appInfoListener: (AppModel) -> Unit,
@@ -231,11 +265,7 @@ class AppDrawerAdapter(
             renameLayout.visibility = View.GONE
             appTitle.visibility = View.VISIBLE
 
-            // Show indicators in title based on app type and state
-            appTitle.text = buildString {
-                append(appModel.appLabel)
-                if (appModel.isNew) append(" ✦")
-            }
+            bindTitle(appModel, usedTodayMs)
             appTitle.gravity = appLabelGravity
             otherProfileIndicator.isVisible = appModel.user != myUserHandle
 
@@ -337,6 +367,21 @@ class AppDrawerAdapter(
                 appTitle.visibility = View.VISIBLE
             }
             appHide.setOnClickListener { appHideListener(appModel, bindingAdapterPosition) }
+        }
+
+        // Label, a mark for new apps, and today's usage after it, small and faded: "Instagram  32m"
+        fun bindTitle(appModel: AppModel, usedTodayMs: Long) {
+            val title = SpannableStringBuilder(appModel.appLabel)
+            if (appModel.isNew) title.append(" ✦")
+            if (usedTodayMs >= 60_000) {
+                title.append("  ")
+                val start = title.length
+                title.append(AppLimits.formatCompact(usedTodayMs))
+                val fadedColor = binding.root.context.getColorFromAttr(R.attr.primaryColorTrans50)
+                title.setSpan(RelativeSizeSpan(0.6f), start, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                title.setSpan(ForegroundColorSpan(fadedColor), start, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            binding.appTitle.text = title
         }
 
         private fun getAppName(context: Context, appPackage: String, user: UserHandle): String {

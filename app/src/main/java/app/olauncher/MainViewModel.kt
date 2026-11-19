@@ -11,10 +11,14 @@ import android.os.UserManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import app.olauncher.data.AppLimits
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.data.Prefs
+import app.olauncher.helper.AppLimitAlarms
 import app.olauncher.helper.SingleLiveEvent
+import app.olauncher.helper.appUsagePermissionGranted
+import app.olauncher.helper.convertEpochToMidnight
 import app.olauncher.helper.formattedTimeSpent
 import app.olauncher.helper.getAppsList
 import app.olauncher.helper.getPrivateSpaceApps
@@ -31,6 +35,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
+/** A limited app the user tried to open after running out of time today. */
+data class AppLimitReached(val appModel: AppModel, val usedMs: Long, val limitMs: Long)
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext by lazy { application.applicationContext }
@@ -55,6 +61,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Suppress backToHomeScreen during Private Space lock/unlock auth
     var isPrivateSpaceToggling = false
 
+    // App limits and per-app usage
+    val appLimitReached = SingleLiveEvent<AppLimitReached>()
+    val usageToday = MutableLiveData<Map<String, Long>>()
+    private var usageTodayJob: Job? = null
+    private var usageTodayUpdated = 0L
+
+    // App just picked for a new limit, so the app limits screen can ask for its time
+    var pendingAppLimitPackage: String? = null
+
     val showDialog = SingleLiveEvent<String>()
     val resetLauncherLiveData = SingleLiveEvent<Unit?>()
     // Home button for recents feature disabled
@@ -63,21 +78,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectedApp(appModel: AppModel, flag: Int) {
         if (appModel is AppModel.PrivateSpaceHeader) return
         when (flag) {
-            Constants.FLAG_LAUNCH_APP -> {
-                when (appModel) {
-                    is AppModel.PinnedShortcut -> launchShortcut(appModel)
-                    is AppModel.App ->
-                        launchApp(appModel.appPackage, appModel.activityClassName, appModel.user)
-
-                    else -> {}
-                }
-            }
+            Constants.FLAG_LAUNCH_APP -> launchRespectingLimit(appModel)
 
             Constants.FLAG_HIDDEN_APPS -> {
-                if (appModel is AppModel.App) {
-                    launchApp(appModel.appPackage, appModel.activityClassName, appModel.user)
-                }
+                if (appModel is AppModel.App) launchRespectingLimit(appModel)
             }
+
+            Constants.FLAG_SET_APP_LIMIT -> addAppLimit(appModel)
 
             Constants.FLAG_SET_HOME_APP_1 -> saveHomeApp(appModel, 1)
             Constants.FLAG_SET_HOME_APP_2 -> saveHomeApp(appModel, 2)
@@ -93,6 +100,108 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             Constants.FLAG_SET_CLOCK_APP -> saveClockApp(appModel)
             Constants.FLAG_SET_CALENDAR_APP -> saveCalendarApp(appModel)
             Constants.FLAG_SET_SCREEN_TIME_APP -> saveScreenTimeApp(appModel)
+        }
+    }
+
+    private fun launchNow(appModel: AppModel) {
+        when (appModel) {
+            is AppModel.PinnedShortcut -> launchShortcut(appModel)
+            is AppModel.App -> launchApp(appModel.appPackage, appModel.activityClassName, appModel.user)
+            else -> {}
+        }
+    }
+
+    // Apps without a limit open right away. For a limited app, today's usage is read first,
+    // off the main thread, only at the moment it is opened. Nothing runs in the background.
+    private fun launchRespectingLimit(appModel: AppModel) {
+        val limitMinutes = prefs.getAppLimitMinutes(appModel.appPackage)
+        if (limitMinutes <= 0 || !canReadUsage()) {
+            launchNow(appModel)
+            return
+        }
+        viewModelScope.launch {
+            val usedMs = withContext(Dispatchers.IO) {
+                try {
+                    usageTodayByPackage()[appModel.appPackage] ?: 0L
+                } catch (_: Exception) {
+                    0L
+                }
+            }
+            val limitMs = limitMinutes * 60_000L
+            val bonusMs = prefs.getAppLimitBonus(appModel.appPackage, startOfToday())
+            val remainingMs = maxOf(limitMs, bonusMs) - usedMs
+            when (val check = AppLimits.check(usedMs, limitMs, bonusMs)) {
+                AppLimits.Check.Allowed -> {
+                    launchNow(appModel)
+                    AppLimitAlarms.scheduleNext(appContext, appModel.appPackage, appModel.appLabel, remainingMs)
+                }
+
+                is AppLimits.Check.Warn -> {
+                    appContext.showToast(
+                        appContext.getString(
+                            R.string.app_limit_remaining,
+                            AppLimits.formatRemaining(check.remainingMs),
+                            appModel.appLabel
+                        )
+                    )
+                    launchNow(appModel)
+                    AppLimitAlarms.scheduleNext(appContext, appModel.appPackage, appModel.appLabel, remainingMs)
+                }
+
+                is AppLimits.Check.Exceeded ->
+                    appLimitReached.value = AppLimitReached(appModel, check.usedMs, check.limitMs)
+            }
+        }
+    }
+
+    /** "5 more min" on the limit screen: allow 5 minutes past what was used, for today only. */
+    fun openWithAppLimitBonus(reached: AppLimitReached) {
+        prefs.setAppLimitBonus(
+            reached.appModel.appPackage,
+            startOfToday(),
+            reached.usedMs + AppLimits.BONUS_MS
+        )
+        launchNow(reached.appModel)
+        AppLimitAlarms.scheduleNext(appContext, reached.appModel.appPackage, reached.appModel.appLabel, AppLimits.BONUS_MS)
+    }
+
+    // Picked in the app limits screen: start at the default limit, then that screen asks for the time
+    private fun addAppLimit(appModel: AppModel) {
+        if (appModel.appPackage.isEmpty()) return
+        if (prefs.getAppLimitMinutes(appModel.appPackage) <= 0)
+            prefs.setAppLimitMinutes(appModel.appPackage, AppLimits.DEFAULT_MINUTES)
+        pendingAppLimitPackage = appModel.appPackage
+    }
+
+    fun canReadUsage(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && appContext.appUsagePermissionGranted()
+
+    private fun startOfToday(): Long = System.currentTimeMillis().convertEpochToMidnight()
+
+    // Time each app spent in the foreground today. Reads the system's usage log on the device,
+    // which is slow on a busy day, so call it off the main thread.
+    private fun usageTodayByPackage(): Map<String, Long> {
+        val eventLogWrapper = EventLogWrapper(appContext)
+        val stats = eventLogWrapper.getForegroundStatsByTimestamps(startOfToday(), System.currentTimeMillis())
+        return eventLogWrapper.aggregateForegroundStats(stats).associate { it.applicationId to it.timeUsed }
+    }
+
+    /** Today's usage per app for the app drawer, refreshed at most once a minute. */
+    fun getUsageToday() {
+        if (!canReadUsage()) return
+        if (usageToday.value != null && usageTodayUpdated.hasBeenMinutes(1).not()) return
+        if (usageTodayJob?.isActive == true) return
+
+        usageTodayJob = viewModelScope.launch {
+            val usage = withContext(Dispatchers.IO) {
+                try {
+                    usageTodayByPackage()
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: return@launch
+            usageToday.value = usage
+            usageTodayUpdated = System.currentTimeMillis()
         }
     }
 

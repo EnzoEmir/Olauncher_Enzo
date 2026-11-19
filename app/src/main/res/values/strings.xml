@@ -181,4 +181,18 @@
     <string name="invalid_shortcut">Invalid shortcut</string>
     <string name="shortcut_not_found">Shortcut not found</string>
     <string name="unable_to_open_shortcut">Unable to open shortcut</string>
+
+    <!-- App limits -->
+    <string name="app_limits">App limits</string>
+    <string name="app_limits_hint">Tap to change the time, long press to remove</string>
+    <string name="app_limits_permission_message">To limit apps, allow usage access. Your usage is read only on this phone and never leaves it.</string>
+    <string name="add_app">+ Add app</string>
+    <string name="no_limit">No limit</string>
+    <string name="app_limit_removed">Limit removed</string>
+    <string name="app_limit_reached_message">You have used %1$s today. Your limit is %2$s.</string>
+    <string name="app_limit_remaining">%1$s of %2$s left today</string>
+    <string name="app_limit_more">5 more min</string>
+    <string name="app_limit_more_wait">5 more min (%1$d)</string>
+    <string name="app_limit_time_up">Your time on %1$s is up for today</string>
+    <string name="go_back">Go back</string>
 </resources>

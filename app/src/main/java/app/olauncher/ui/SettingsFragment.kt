@@ -64,6 +64,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.homeAppsNum.text = prefs.homeAppsNum.toString()
         populateKeyboardText()
         populateScreenTimeOnOff()
+        populateAppLimits()
         populateLockSettings()
         // Home button for recents feature disabled
         // populateHomeButtonRecents()
@@ -83,6 +84,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         when (view.id) {
             R.id.olauncherHiddenApps -> showHiddenApps()
             R.id.screenTimeOnOff -> viewModel.showDialog.postValue(Constants.Dialog.DIGITAL_WELLBEING)
+            R.id.appLimits, R.id.appLimitsLayout -> openAppLimits()
             R.id.appInfo -> openAppInfo(requireContext(), Process.myUserHandle(), BuildConfig.APPLICATION_ID)
             R.id.setLauncher -> viewModel.resetLauncherLiveData.call()
             R.id.toggleLock -> toggleLockMode()
@@ -135,6 +137,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         // binding.homeButtonRecents.setOnClickListener(this)
         binding.homeAppsNum.setOnClickListener(this)
         binding.screenTimeOnOff.setOnClickListener(this)
+        binding.appLimits.setOnClickListener(this)
+        binding.appLimitsLayout.setOnClickListener(this)
         binding.plainWallpaper.setOnClickListener(this)
         binding.alignment.setOnClickListener(this)
         binding.statusBar.setOnClickListener(this)
@@ -460,6 +464,24 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             if (requireContext().appUsagePermissionGranted()) binding.screenTimeOnOff.text = getString(R.string.on)
             else binding.screenTimeOnOff.text = getString(R.string.off)
         } else binding.screenTimeLayout.visibility = View.GONE
+    }
+
+    // Limits need the usage log, which can only be read on Android 10+
+    private fun populateAppLimits() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            binding.appLimitsLayout.visibility = View.GONE
+            return
+        }
+        val count = prefs.appLimits.size
+        binding.appLimits.text = if (count > 0) count.toString() else getString(R.string.off)
+    }
+
+    private fun openAppLimits() {
+        if (!viewModel.canReadUsage()) {
+            viewModel.showDialog.postValue(Constants.Dialog.APP_LIMITS_PERMISSION)
+            return
+        }
+        findNavController().navigate(R.id.action_settingsFragment_to_appLimitsFragment)
     }
 
     private fun populateKeyboardText() {

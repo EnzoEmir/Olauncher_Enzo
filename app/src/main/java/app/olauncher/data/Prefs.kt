@@ -31,6 +31,8 @@ class Prefs(context: Context) {
     private val HIDE_SET_DEFAULT_LAUNCHER = "HIDE_SET_DEFAULT_LAUNCHER"
     private val SCREEN_TIME_LAST_UPDATED = "SCREEN_TIME_LAST_UPDATED"
     private val LAUNCHER_RESTART_TIMESTAMP = "LAUNCHER_RECREATE_TIMESTAMP"
+    private val APP_LIMITS = "APP_LIMITS"
+    private val APP_LIMIT_BONUS = "APP_LIMIT_BONUS"
     // Home button for recents feature disabled
     // private val HOME_BUTTON_SHOW_RECENTS = "HOME_BUTTON_SHOW_RECENTS"
 
@@ -584,6 +586,52 @@ class Prefs(context: Context) {
         if (screenTimeAppPackage == packageName) screenTimeAppClassName = activityClassName
         if (appPackageSwipeLeft == packageName) appActivityClassNameSwipeLeft = activityClassName
         if (appPackageSwipeRight == packageName) appActivityClassNameRight = activityClassName
+    }
+
+    // Daily app limits, stored as "package|minutes"
+    var appLimits: Map<String, Int>
+        get() = prefs.getStringSet(APP_LIMITS, emptySet()).orEmpty().mapNotNull { entry ->
+            val parts = entry.split("|")
+            val minutes = parts.getOrNull(1)?.toIntOrNull()
+            if (parts.size == 2 && minutes != null && minutes > 0) parts[0] to minutes else null
+        }.toMap()
+        set(value) = prefs.edit {
+            putStringSet(APP_LIMITS, value.map { (pkg, minutes) -> "$pkg|$minutes" }.toSet())
+        }
+
+    fun getAppLimitMinutes(appPackage: String): Int = appLimits[appPackage] ?: 0
+
+    fun setAppLimitMinutes(appPackage: String, minutes: Int) {
+        appLimits = appLimits.toMutableMap().apply {
+            if (minutes > 0) put(appPackage, minutes) else remove(appPackage)
+        }
+        clearAppLimitBonus(appPackage)
+    }
+
+    private fun clearAppLimitBonus(appPackage: String) {
+        val kept = prefs.getStringSet(APP_LIMIT_BONUS, emptySet()).orEmpty()
+            .filterNot { it.startsWith("$appPackage|") }.toSet()
+        prefs.edit { putStringSet(APP_LIMIT_BONUS, kept) }
+    }
+
+    // "5 more min" allowances, stored as "package|startOfDayMillis|allowedMs".
+    // Only the entry for today counts, so they expire on their own at midnight.
+    fun getAppLimitBonus(appPackage: String, startOfDay: Long): Long =
+        prefs.getStringSet(APP_LIMIT_BONUS, emptySet()).orEmpty().firstNotNullOfOrNull { entry ->
+            val parts = entry.split("|")
+            if (parts.size == 3 && parts[0] == appPackage && parts[1].toLongOrNull() == startOfDay)
+                parts[2].toLongOrNull()
+            else null
+        } ?: 0L
+
+    fun setAppLimitBonus(appPackage: String, startOfDay: Long, allowedMs: Long) {
+        // Drop this app's entry and any left over from earlier days
+        val kept = prefs.getStringSet(APP_LIMIT_BONUS, emptySet()).orEmpty().filter { entry ->
+            val parts = entry.split("|")
+            parts.size == 3 && parts[0] != appPackage && parts[1].toLongOrNull() == startOfDay
+        }.toMutableSet()
+        if (allowedMs > 0) kept.add("$appPackage|$startOfDay|$allowedMs")
+        prefs.edit { putStringSet(APP_LIMIT_BONUS, kept) }
     }
 
     fun getAppRenameLabel(appPackage: String): String = prefs.getString(appPackage, "").toString()

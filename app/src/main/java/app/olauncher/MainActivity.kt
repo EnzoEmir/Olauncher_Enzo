@@ -21,9 +21,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.findNavController
+import app.olauncher.data.AppLimits
 import app.olauncher.data.Constants
 import app.olauncher.data.Prefs
 import app.olauncher.databinding.ActivityMainBinding
+import app.olauncher.helper.createWaitDialog
 import app.olauncher.helper.getColorFromAttr
 import app.olauncher.helper.hasBeenHours
 import app.olauncher.helper.hasBeenMinutes
@@ -211,8 +213,37 @@ class MainActivity : AppCompatActivity() {
                         startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     }
                 }
+
+                Constants.Dialog.APP_LIMITS_PERMISSION -> {
+                    showMessage(R.string.app_limits, R.string.app_limits_permission_message, R.string.permission) {
+                        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    }
+                }
             }
         }
+        viewModel.appLimitReached.observe(this) { reached ->
+            reached?.let { showAppLimitReached(it) }
+        }
+    }
+
+    // Out of time for a limited app: go back, or wait a few seconds for 5 more minutes
+    private fun showAppLimitReached(reached: AppLimitReached) {
+        messageDialog?.dismiss()
+        messageDialog = createWaitDialog(
+            title = reached.appModel.appLabel,
+            message = getString(
+                R.string.app_limit_reached_message,
+                AppLimits.formatUsed(reached.usedMs),
+                AppLimits.formatUsed(reached.limitMs)
+            ),
+            neutral = R.string.go_back,
+            waitSeconds = AppLimits.BONUS_WAIT_SECONDS,
+            actionLabel = { secondsLeft ->
+                if (secondsLeft > 0) getString(R.string.app_limit_more_wait, secondsLeft)
+                else getString(R.string.app_limit_more)
+            },
+            onAction = { viewModel.openWithAppLimitBonus(reached) },
+        ).also { it.showRespectingStatusBar() }
     }
 
     private fun showMessage(title: Int, message: Int, action: Int, clickListener: () -> Unit) {

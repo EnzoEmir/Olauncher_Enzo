@@ -149,4 +149,18 @@
     <string name="unable_to_open_shortcut">Não é possível abrir o atalho</string>
     <string name="unable_to_open_app_info">Não é possível abrir as informações do aplicativo</string>
     <string name="bold_font">Fonte em negrito</string>
+
+    <!-- Limite de apps -->
+    <string name="app_limits">Limite de apps</string>
+    <string name="app_limits_hint">Toque para mudar o tempo, segure para remover</string>
+    <string name="app_limits_permission_message">Para limitar apps, permita o acesso ao uso. Ele é lido só neste celular e nunca sai dele.</string>
+    <string name="add_app">+ adicionar app</string>
+    <string name="no_limit">Sem limite</string>
+    <string name="app_limit_removed">Limite removido</string>
+    <string name="app_limit_reached_message">Você já usou %1$s hoje. Seu limite é %2$s.</string>
+    <string name="app_limit_remaining">Restam %1$s de %2$s hoje</string>
+    <string name="app_limit_more">Mais 5 min</string>
+    <string name="app_limit_more_wait">Mais 5 min (%1$d)</string>
+    <string name="app_limit_time_up">Seu tempo de %1$s acabou por hoje</string>
+    <string name="go_back">Voltar</string>
 </resources><!-- Portuguese -->

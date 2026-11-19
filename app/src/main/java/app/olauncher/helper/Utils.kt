@@ -299,12 +299,10 @@ fun setPlainWallpaper(context: Context, color: Int) {
     try {
         val bitmap = createBitmap(1000, 2000)
         bitmap.eraseColor(context.getColor(color))
-        val manager = WallpaperManager.getInstance(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            manager.setBitmap(bitmap, null, false, WallpaperManager.FLAG_SYSTEM)
-            manager.setBitmap(bitmap, null, false, WallpaperManager.FLAG_LOCK)
-        } else
-            manager.setBitmap(bitmap)
+        // Home screen only. If the lock screen was sharing the home wallpaper, Android first
+        // copies it over to the lock screen, so the lock screen keeps its current picture.
+        WallpaperManager.getInstance(context)
+            .setBitmap(bitmap, null, false, WallpaperManager.FLAG_SYSTEM)
         bitmap.recycle()
     } catch (e: Exception) {
         e.printStackTrace()

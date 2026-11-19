@@ -12,6 +12,7 @@ object Constants {
         const val HIDDEN = "HIDDEN"
         const val KEYBOARD = "KEYBOARD"
         const val DIGITAL_WELLBEING = "DIGITAL_WELLBEING"
+        const val APP_LIMITS_PERMISSION = "APP_LIMITS_PERMISSION"
     }
 
     object DateTime {
@@ -61,6 +62,7 @@ object Constants {
     const val FLAG_SET_CLOCK_APP = 13
     const val FLAG_SET_CALENDAR_APP = 14
     const val FLAG_SET_SCREEN_TIME_APP = 15
+    const val FLAG_SET_APP_LIMIT = 16
 
     const val REQUEST_CODE_LAUNCHER_SELECTOR = 678
 
