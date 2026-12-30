@@ -196,4 +196,7 @@
     <string name="app_limit_more_wait">5 more min (%1$d)</string>
     <string name="app_limit_time_up">Your time on %1$s is up for today</string>
     <string name="go_back">Go back</string>
+
+    <!-- Credit to the original project -->
+    <string name="original_project_credit">Unofficial, modified version of Olauncher by tanujnotes.\nGPLv3 license, no warranty. Tap to see the original project.</string>
 </resources>

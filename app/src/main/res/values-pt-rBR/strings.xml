@@ -164,4 +164,7 @@
     <string name="app_limit_more_wait">Mais 5 min (%1$d)</string>
     <string name="app_limit_time_up">Seu tempo de %1$s acabou por hoje</string>
     <string name="go_back">Voltar</string>
+
+    <!-- Crédito ao projeto original -->
+    <string name="original_project_credit">Versão modificada e não oficial do Olauncher, de tanujnotes.\nLicença GPLv3, sem garantia. Toque para ver o projeto original.</string>
 </resources><!-- Portuguese -->

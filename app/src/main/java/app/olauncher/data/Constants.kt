@@ -2,6 +2,8 @@ package app.olauncher.data
 
 object Constants {
 
+    const val URL_ORIGINAL_PROJECT = "https://github.com/tanujnotes/Olauncher"
+
     object Key {
         const val FLAG = "flag"
         const val RENAME = "rename"

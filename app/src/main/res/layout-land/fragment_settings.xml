@@ -536,6 +536,18 @@
                 -->
             </LinearLayout>
 
+            <!-- Credit to the original project (GPLv3), opens its page -->
+            <TextView
+                android:id="@+id/originalProject"
+                style="@style/TextSmallLight"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginTop="12dp"
+                android:gravity="center"
+                android:padding="12dp"
+                android:text="@string/original_project_credit" />
+
         </LinearLayout>
 
     </ScrollView>
